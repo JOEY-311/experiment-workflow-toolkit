@@ -1,5 +1,9 @@
 .DS_Store
 .env
 .env.*
+!.env.example
+.state/
+__pycache__/
+/modules/gpu-monitor/experiments.json
 data/raw/
 runs/

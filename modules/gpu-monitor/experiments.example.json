@@ -1,0 +1,18 @@
+{
+  "experiments": [
+    {
+      "id": "training-example",
+      "name": "模型训练示例",
+      "run_dir": "/srv/experiments/run-001",
+      "adapter": "json",
+      "unit": "epoch",
+      "fields": {
+        "complete": {"file": "progress.json", "key": "training.epoch"},
+        "planned": {"file": "progress.json", "key": "training.total_epochs"},
+        "state": {"file": "progress.json", "key": "status"},
+        "updated_utc": {"file": "progress.json", "key": "updated_utc"}
+      },
+      "state_map": {"training": "running", "done": "passed", "error": "failed"}
+    }
+  ]
+}

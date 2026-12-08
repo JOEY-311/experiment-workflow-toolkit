@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>GPU 与实验监控</title>
+  <link rel="stylesheet" href="/app.css">
+  <script src="/app.js" defer></script>
+</head>
+<body class="awaiting-data">
+<main>
+  <header class="page-head">
+    <div><div class="eyebrow">GPU MONITOR</div><h1>GPU 与实验监控</h1><p id="subtitle">等待服务器连接</p></div>
+    <div class="connection"><span class="live-dot" id="liveDot"></span><span id="connectionText" role="status">等待数据</span><button id="refresh" type="button">立即刷新</button></div>
+  </header>
+  <section id="sshPanel" class="ssh-panel" aria-label="连接服务器">
+    <div><h2>服务器连接</h2><p><code id="sshTarget"></code></p><p id="sshHint" role="status">正在检查 SSH 连接…</p></div>
+    <button id="connectServer" type="button" disabled>用 Terminal 连接 SSH</button>
+    <details><summary>手动启动命令</summary><p>密码在 Terminal 中输入。保持 SSH 终端窗口运行。</p><pre id="terminalCommand"></pre></details>
+  </section>
+  <div class="notice" id="notice" role="alert" hidden></div>
+  <details class="experiment-admin" id="experimentAdmin">
+    <summary>添加实验</summary>
+    <form id="addExperimentForm">
+      <div class="form-grid">
+        <label>沿用已有读取规则<select id="experimentTemplate"><option value="">手动填写</option></select></label>
+      </div>
+      <div class="form-grid">
+        <label>实验名称<input id="newExperimentName" required maxlength="120" placeholder="例如：模型训练第 2 轮"></label>
+        <label>服务器结果目录<input id="newExperimentPath" required placeholder="/srv/experiments/run-001"></label>
+        <label>结果格式<select id="newExperimentAdapter"><option value="json">通用 JSON 进度</option><option value="phase3">Phase3 风格的分任务结果</option></select></label>
+        <label>进度单位<input id="newExperimentUnit" required value="step" maxlength="24" placeholder="episode / epoch / step"></label>
+      </div>
+      <div id="jsonMappingFields">
+        <p>填写实验已有 JSON 文件中的字段，文件路径相对于上方结果目录；嵌套字段使用点号分隔。</p>
+        <div class="form-grid">
+          <label>当前进度文件<input id="completeFile" value="progress.json"></label><label>当前进度字段<input id="completeKey" value="completed_episodes"></label>
+          <label>总进度文件<input id="plannedFile" value="progress.json"></label><label>总进度字段<input id="plannedKey" value="total_episodes"></label>
+          <label>状态文件（可选）<input id="stateFile" value="progress.json"></label><label>状态字段（可选）<input id="stateKey" value="status"></label>
+        </div>
+      </div>
+      <p>只登记监控读取位置，不启动实验。实验名称和读取规则保存在服务器，重新连接后保留。</p>
+      <div class="form-actions"><button id="saveExperiment" type="submit">保存实验</button><span id="experimentFormStatus" role="status">连接 SSH 后可保存。</span></div>
+    </form>
+  </details>
+  <div class="waiting-data"><strong>连接服务器后查看实时监控</strong><p>点击上方按钮，在 Terminal 中完成 SSH 登录。</p></div>
+  <section class="experiment-picker" aria-label="选择实验">
+    <label for="experimentSelect">当前实验</label>
+    <select id="experimentSelect" disabled><option>正在读取实验列表…</option></select>
+    <span class="meta">切换实验时，GPU 监控保持连接。</span>
+    <details><summary>如何添加或更换实验</summary><p>点击“添加实验”，填写名称、结果目录和读取规则，或沿用已有实验的规则。结果目录须位于部署时配置的实验根目录下。</p></details>
+  </section>
+  <section class="overview" aria-label="当前实验概览">
+    <div class="metric"><span class="label">实验进度</span><div class="metric-value"><span id="completed">—</span><span id="planned" class="denominator"></span></div><div class="progress"><div id="totalBar" style="width:0%"></div></div><span class="meta" id="progressNote">等待实验信息</span></div>
+    <div class="metric"><span class="label">实验状态</span><div class="metric-value state" id="runState">—</div><span class="meta" id="workerNote">—</span><span class="meta" id="eta">吞吐量需要至少 1 分钟的观测</span></div>
+    <div class="metric"><span class="label">当前监控来源</span><strong id="adapterName">—</strong><span id="experimentPath" class="source-path">—</span><span class="meta" id="adapterNote">实验状态独立读取</span></div>
+  </section>
+  <section aria-labelledby="gpuTitle">
+    <div class="section-head"><div><h2 id="gpuTitle">GPU 实时状态</h2><p>点击一张卡查看趋势和进程。显存单位 GiB，利用率单位 %。</p></div><span class="meta" id="sampleTime">每 5 秒采样</span></div>
+    <div class="gpu-grid" id="gpuGrid" aria-label="全部 GPU"></div>
+  </section>
+  <section class="detail-panel" aria-labelledby="detailTitle">
+    <div class="section-head"><div><h2 id="detailTitle">GPU 趋势</h2><p id="detailSubtitle">最近 1 小时 · 从监控服务启动时开始记录</p></div><span class="tag" id="historyCount">等待采样</span></div>
+    <div class="charts">
+      <div><div class="chart-head"><h3>空闲显存</h3><span id="freeNow">—</span></div><div id="memoryChart" class="chart"></div></div>
+      <div><div class="chart-head"><h3>GPU 利用率</h3><span id="utilNow">—</span></div><div id="utilChart" class="chart"></div></div>
+    </div>
+    <div class="process-head"><h3>计算进程</h3><span class="meta" id="processNote">来源：nvidia-smi</span></div>
+    <div class="table-wrap"><table><thead><tr><th>PID</th><th>进程</th><th>归属</th><th class="numeric">占用显存</th></tr></thead><tbody id="processRows"><tr><td colspan="4" class="empty">等待数据</td></tr></tbody></table></div>
+  </section>
+  <section id="experimentPanel" class="experiment-panel" aria-labelledby="streamsTitle">
+    <div class="section-head"><div><h2 id="streamsTitle">实验流与 worker</h2><p id="runPath">—</p></div><span class="tag" id="streamCount">—</span></div>
+    <div id="workers" class="workers"></div>
+    <div class="table-wrap"><table class="stream-table"><thead><tr><th>流</th><th>条件</th><th>方法</th><th>完成进度</th><th>状态</th></tr></thead><tbody id="streamRows"><tr><td colspan="5" class="empty">等待数据</td></tr></tbody></table></div>
+  </section>
+  <footer><span id="footerInfo">服务器本地采集 · SSH 隧道访问 · 只读监控</span><span>浏览器本地时间</span></footer>
+</main>
+</body>
+</html>
